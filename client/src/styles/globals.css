@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ───────────────────────── GLOBAL ───────────────────────── */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2A2A2A transparent;
+}
+
+::selection {
+  background: rgba(255, 179, 0, 0.3);
+  color: #FFFFFF;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+/* ───────────────────────── GLASSMORPHISM UTILITIES ───────────────────────── */
+
+@layer components {
+  .glass {
+    @apply bg-background-card/80 backdrop-blur-xl border border-border;
+  }
+
+  .glass-strong {
+    @apply bg-background-card/95 backdrop-blur-2xl border border-border;
+  }
+
+  .glass-card {
+    @apply glass rounded-2xl shadow-glass transition-all duration-300;
+  }
+
+  .glass-card:hover {
+    @apply shadow-glow-amber border-accent/30;
+  }
+
+  .gradient-border {
+    @apply relative;
+  }
+
+  .gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, #FFB300, #FFC107, #FFD54F, transparent);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3
+      bg-accent text-black font-semibold text-sm
+      hover:bg-accent-hover active:scale-[0.97]
+      transition-all duration-200 shadow-glow-amber
+      disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3
+      bg-transparent text-accent font-semibold text-sm
+      border border-accent/40 hover:bg-accent/10 active:scale-[0.97]
+      transition-all duration-200;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3
+      bg-danger/20 text-danger font-semibold text-sm border border-danger/30
+      hover:bg-danger/30 active:scale-[0.97] transition-all duration-200;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl bg-background-secondary border border-border
+      px-4 py-3 text-white placeholder-muted
+      focus:outline-none focus:border-accent/60 focus:ring-1 focus:ring-accent/30
+      transition-all duration-200;
+  }
+
+  .page-container {
+    @apply min-h-screen bg-background;
+  }
+
+  .section-container {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+}
+
+/* ───────────────────────── ANIMATED BACKGROUND BLURS ───────────────────────── */
+
+.bg-blur-amber {
+  position: fixed;
+  width: 400px;
+  height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 179, 0, 0.12) 0%, transparent 70%);
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-blur-yellow {
+  position: fixed;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 193, 7, 0.08) 0%, transparent 70%);
+  filter: blur(60px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ───────────────────────── CIRCULAR PROGRESS ───────────────────────── */
+
+.circular-progress {
+  transform: rotate(-90deg);
+}
+
+.circular-progress circle {
+  transition: stroke-dashoffset 1.5s ease-out;
+}

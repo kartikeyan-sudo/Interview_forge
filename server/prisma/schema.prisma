@@ -1,0 +1,272 @@
+// InterviewForge AI — Prisma schema
+// Provider is "sqlite" for zero-setup local dev. Switch to "postgresql"
+// and set a Neon DATABASE_URL to deploy to production with the exact same schema.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Local dev: sqlite (file:./dev.db)
+  // Production (Neon): change to "postgresql" and set DATABASE_URL in .env
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── ENUMS (string-backed for SQLite compatibility) ─────────────────────────
+
+/// Authentication role of the user.
+enum Role {
+  USER
+  ADMIN
+}
+
+/// Account verification / lifecycle status.
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+/// Difficulty buckets used across quiz generation.
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+/// Top-level quiz category.
+enum QuizType {
+  TECHNICAL
+  HR
+  MIXED
+  PROJECT_BASED
+}
+
+/// Lifecycle of a quiz session.
+enum SessionStatus {
+  GENERATED
+  IN_PROGRESS
+  SUBMITTED
+  EVALUATED
+}
+
+// ───────────────────────── MODELS ─────────────────────────
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  phone         String?
+  role          Role     @default(USER)
+  status        UserStatus @default(PENDING)
+
+  // Step-2 profile data (the onboarding form)
+  college         String?
+  degree          String?
+  currentYear     String?
+  experienceLevel String?
+  targetJobRole   String?
+  skills          String? // JSON-encoded string array
+  technologies    String? // JSON-encoded string array
+  careerGoal      String?
+
+  isEmailVerified Boolean  @default(false)
+  verifyToken     String?
+  verifyTokenExp  DateTime?
+  resetToken      String?
+  resetTokenExp   DateTime?
+
+  refreshHash     String? // hash of the currently issued refresh token
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime? // soft delete
+
+  resumes        Resume[]
+  quizSessions   QuizSession[]
+  reports        Report[]
+  notifications  Notification[]
+  activityLogs   ActivityLog[]
+  settings       Settings?
+
+  @@index([email])
+  @@index([role])
+}
+
+model Resume {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fileName     String
+  fileUrl      String   // Cloudinary URL or local path
+  fileKey      String?  // Cloudinary public_id or local filename
+  fileType     String   // pdf | docx
+  fileSize     Int      // bytes
+  mimeType     String
+
+  rawText      String?  // full extracted text
+  extractedJson String? // JSON: { skills, projects, technologies, certifications, experience }
+  resumeScore  Int?     // 0-100 heuristic score
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  quizSessions QuizSession[]
+
+  @@index([userId])
+}
+
+model QuizSession {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resumeId      String?
+  resume        Resume?      @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  title         String
+  jobRole       String
+  difficulty    Difficulty
+  quizType      QuizType
+  questionCount Int
+  estimatedTime String
+
+  status        SessionStatus @default(GENERATED)
+  startedAt     DateTime?
+  submittedAt   DateTime?
+  durationSec   Int?           // total seconds taken
+
+  score         Float?         // 0-100
+  correctCount  Int?
+  totalCount    Int?
+
+  generatedPayload String?    // raw JSON returned by Gemini (questions)
+  source        String        @default("mock") // mock | gemini
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  questions     QuizQuestion[]
+  report        Report?
+
+  @@index([userId])
+  @@index([status])
+}
+
+model QuizQuestion {
+  id            String   @id @default(cuid())
+  sessionId     String
+  session       QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  position      Int      // 1-based order
+  externalId    Int      // id from Gemini payload
+  question      String
+  type          String   // mcq | short
+  skill         String
+  difficulty    String
+  options       String   // JSON array
+  correctAnswer String
+  explanation   String
+
+  answers       QuizAnswer[]
+
+  createdAt     DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([skill])
+}
+
+model QuizAnswer {
+  id            String      @id @default(cuid())
+  questionId    String
+  question      QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  // For MCQ this is the chosen option text; "null" if skipped.
+  selectedAnswer String?
+  isCorrect     Boolean?
+  pointsAwarded Float?      @default(0)
+
+  createdAt     DateTime @default(now())
+
+  @@index([questionId])
+}
+
+model Report {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId     String   @unique
+  session       QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  score         Float
+  readiness     Float    // 0-100 interview readiness
+  strengths     String   // JSON string[]
+  weaknesses    String   // JSON string[]
+  skillGaps     String   // JSON string[]
+  improvements  String   // JSON string[]
+  roadmap       String   // JSON { phase, goal, duration, topics[] }[]
+  recommendedProjects      String // JSON string[]
+  recommendedCertifications String // JSON string[]
+  recommendedCourses       String // JSON string[]
+  careerAdvice  String    // JSON string[]
+  fullPayload   String    // full JSON for the frontend
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type      String   // info | success | warning | danger
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  link      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([read])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  action    String   // e.g. RESUME_UPLOAD, QUIZ_GENERATED, QUIZ_SUBMITTED
+  meta      String?  // JSON string
+
+  ip        String?
+  userAgent String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model Settings {
+  id           String  @id @default(cuid())
+  userId       String  @unique
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  emailNotifications Boolean @default(true)
+  pushNotifications   Boolean @default(true)
+  weeklyDigest        Boolean @default(false)
+  theme               String  @default("dark")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
